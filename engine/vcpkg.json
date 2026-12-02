@@ -1,0 +1,25 @@
+﻿{
+  "name": "cod3-port",
+  "version": "0.1.0",
+  "description": "Native Windows 10 Port of Call of Duty 3 (PS2)",
+  "dependencies": [
+    "fmt",
+    "spdlog",
+    "glm",
+    "nlohmann-json",
+    "entt",
+    "jolt",
+    "miniaudio",
+    "sol2",
+    "glfw3",
+    "imgui",
+    "stb",
+    "ktx",
+    "dds",
+    "tracy",
+    "cgltf",
+    "enet",
+    "catch2"
+  ],
+  "builtin-baseline": "d8b7d5c8e5f2a1b3c4d5e6f7a8b9c0d1e2f3a4b5"
+}
