@@ -27,12 +27,7 @@ jobs:
           }
           cd "$vcpkgRoot"
           .\vcpkg install --x-manifest-root="$env:GITHUB_WORKSPACE/engine" --triplet=x64-windows
-      - name: Cache vcpkg
-        uses: actions/cache@v4
         with:
-          path: ${{ github.workspace }}/vcpkg/installed
-          key: vcpkg-${{ hashFiles('engine/vcpkg.json') }}
-          restore-keys: vcpkg-
       - name: Configure CMake
         working-directory: engine
         run: |
