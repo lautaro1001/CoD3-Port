@@ -35,6 +35,17 @@ jobs:
           Write-Host "vcpkg root: $vcpkgRoot"
           Write-Host "vcpkg.exe exists: $(Test-Path "$vcpkgRoot/vcpkg.exe")"
           Write-Host "Toolchain exists: $(Test-Path "$vcpkgRoot/scripts/buildsystems/vcpkg.cmake")"
+          Write-Host "Triplet being used: x64-windows"
+          Write-Host "Installed dirs:"
+          ls "$vcpkgRoot/installed/" 2>$null | Select-Object Name
+          # Probar instalación explícita
+          cd "$vcpkgRoot"
+          .\vcpkg install fmt spdlog glm nlohmann-json entt bullet3 miniaudio sol2 glfw3 imgui stb ktx tracy cgltf enet catch2 --triplet=x64-windows
+        run: |
+          $vcpkgRoot = "$env:GITHUB_WORKSPACE/vcpkg"
+          Write-Host "vcpkg root: $vcpkgRoot"
+          Write-Host "vcpkg.exe exists: $(Test-Path "$vcpkgRoot/vcpkg.exe")"
+          Write-Host "Toolchain exists: $(Test-Path "$vcpkgRoot/scripts/buildsystems/vcpkg.cmake")"
           Write-Host "Installed packages:"
           ls "$vcpkgRoot/installed/x64-windows/" 2>$null | Select-Object Name
 
