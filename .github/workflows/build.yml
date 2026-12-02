@@ -3,122 +3,86 @@ name: Build CoD3 Port
 
 on:
   push:
-    branches: [main, develop]
-    tags: ['v*']
-  pull_request:
     branches: [main]
   workflow_dispatch:
-
-env:
-  VCPKG_ROOT: ${{ github.workspace }}/vcpkg
-  BUILD_CONFIG: RelWithDebInfo
 
 permissions:
   contents: write
 
 jobs:
-  windows-build:
-    name: Windows (${{ matrix.config }})
+  build:
+    name: Build Windows
     runs-on: windows-latest
-    timeout-minutes: 50
-    strategy:
-      fail-fast: false
-      matrix:
-        config: [RelWithDebInfo, Release]
-        include:
-          - config: RelWithDebInfo
-            artifact_name: CoD3Port-Windows
-          - config: Release
-            artifact_name: CoD3Port-Windows-Release
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
-      # ─── Setup vcpkg MANUAL (sin action buggy) ────────────────────────
-      - name: Setup vcpkg
-        shell: pwsh
+      - name: Setup vcpkg (manual, sin action)
         run: |
-          # Clonar vcpkg si no existe en cache
-          if (-not (Test-Path "${{ env.VCPKG_ROOT }}/.git")) {
+          $vcpkgRoot = "$env:GITHUB_WORKSPACE/vcpkg"
+          if (-not (Test-Path "$vcpkgRoot/vcpkg.exe")) {
             Write-Host "Clonando vcpkg..."
-            git clone https://github.com/microsoft/vcpkg.git "${{ env.VCPKG_ROOT }}"
-          } else {
-            Write-Host "vcpkg ya existe, actualizando..."
-            cd "${{ env.VCPKG_ROOT }}"
-            git pull
+            git clone https://github.com/microsoft/vcpkg.git "$vcpkgRoot"
+            cd "$vcpkgRoot"
+            .\bootstrap-vcpkg.bat -disableMetrics
           }
-
-          # Bootstrap
-          cd "${{ env.VCPKG_ROOT }}"
-          .\bootstrap-vcpkg.bat
-
-      - name: Install dependencies (vcpkg install)
-        shell: pwsh
-        run: |
-          cd "${{ env.VCPKG_ROOT }}"
-          # Instalar desde engine/vcpkg.json
-          .\vcpkg install --x-manifest-root="${{ github.workspace }}/engine" `
-            --triplet=x64-windows `
-            --feature-flags=manifests
+          # Install packages from engine/vcpkg.json
+          cd "$vcpkgRoot"
+          .\vcpkg install --x-manifest-root="$env:GITHUB_WORKSPACE/engine" --triplet=x64-windows
 
       - name: Cache vcpkg
         uses: actions/cache@v4
         with:
-          path: ${{ env.VCPKG_ROOT }}/installed
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('engine/vcpkg.json', 'engine/CMakeLists.txt') }}
-          restore-keys: vcpkg-${{ runner.os }}-
+          path: ${{ github.workspace }}/vcpkg/installed
+          key: vcpkg-${{ hashFiles('engine/vcpkg.json') }}
+          restore-keys: vcpkg-
 
-      # ─── Configure & Build (desde engine/) ────────────────────────────
       - name: Configure CMake
         working-directory: engine
         run: |
+          $vcpkgRoot = "$env:GITHUB_WORKSPACE/vcpkg"
           cmake -B build -S . `
             -G "Visual Studio 17 2022" `
             -A x64 `
-            -DCMAKE_BUILD_TYPE=${{ matrix.config }} `
-            -DCMAKE_TOOLCHAIN_FILE=${{ env.VCPKG_ROOT }}/scripts/buildsystems/vcpkg.cmake `
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo `
+            -DCMAKE_TOOLCHAIN_FILE="$vcpkgRoot/scripts/buildsystems/vcpkg.cmake" `
             -DBUILD_RENDERER_DX12=ON `
-            -DBUILD_RENDERER_VULKAN=OFF `
             -DBUILD_TOOLS=ON `
-            -DBUILD_TESTS=OFF `
-            -DENABLE_PIX=ON
+            -DBUILD_TESTS=OFF
 
       - name: Build
         working-directory: engine
-        run: cmake --build build --config ${{ matrix.config }} --parallel
+        run: cmake --build build --config RelWithDebInfo --parallel
 
-      # ─── Artifact ─────────────────────────────────────────────────────
-      - name: Prepare artifact
+      - name: Package artifact
         working-directory: engine
-        shell: pwsh
         run: |
-          $config = "${{ matrix.config }}"
-          $artifactDir = "artifact-${{ matrix.artifact_name }}"
-          New-Item -ItemType Directory -Force -Path $artifactDir
-          Copy-Item "build/bin/$config/CoD3Port.exe" $artifactDir/ -ErrorAction Stop
-          Copy-Item "build/bin/$config/*CoD3Engine*.dll" $artifactDir/ -ErrorAction SilentlyContinue
-          Copy-Item "../../tools" $artifactDir/ -Recurse -Force
-          Copy-Item "../../README.md" $artifactDir/ -ErrorAction SilentlyContinue
-          Copy-Item "../../LEGAL.md" $artifactDir/ -ErrorAction SilentlyContinue
-          Copy-Item "../../LICENSE" $artifactDir/ -ErrorAction SilentlyContinue
+          $out = "artifact"
+          New-Item -ItemType Directory -Force -Path $out
+          Copy-Item "build/bin/RelWithDebInfo/CoD3Port.exe" $out/
+          Copy-Item "build/bin/RelWithDebInfo/*CoD3Engine*.dll" $out/ -ErrorAction SilentlyContinue
+          Copy-Item "../../tools" $out/ -Recurse -Force
+          Copy-Item "../../README.md" $out/ -ErrorAction SilentlyContinue
+          Copy-Item "../../LEGAL.md" $out/ -ErrorAction SilentlyContinue
+          Copy-Item "../../LICENSE" $out/ -ErrorAction SilentlyContinue
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact_name }}
-          path: engine/artifact-${{ matrix.artifact_name }}/
+          name: CoD3Port-Windows
+          path: engine/artifact/
           retention-days: 30
 
-      - name: Create Release
+      - name: Create Release (on tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v1
         with:
           files: |
-            engine/artifact-${{ matrix.artifact_name }}/CoD3Port.exe
-            engine/artifact-${{ matrix.artifact_name }}/*.dll
+            engine/artifact/CoD3Port.exe
+            engine/artifact/*.dll
           generate_release_notes: true
-          draft: false
-          prerelease: false
