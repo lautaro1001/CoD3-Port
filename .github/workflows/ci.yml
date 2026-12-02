@@ -1,0 +1,267 @@
+# CoD3 Port - GitHub Actions CI/CD
+# =================================
+# Build, test, y package para Windows y Linux
+
+name: CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+    tags: ['v*']
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+    inputs:
+      config:
+        description: 'Build configuration'
+        required: true
+        default: 'RelWithDebInfo'
+        type: choice
+        options: [Debug, Release, RelWithDebInfo, MinSizeRel]
+      upload_artifacts:
+        description: 'Upload build artifacts'
+        required: true
+        default: true
+        type: boolean
+
+env:
+  VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+  BUILD_CONFIG: ${{ github.event.inputs.config || 'RelWithDebInfo' }}
+
+jobs:
+  # ─── Windows Build ──────────────────────────────────────────────────────
+  windows-build:
+    name: Windows (${{ matrix.config }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Debug, Release, RelWithDebInfo]
+        include:
+          - config: Debug
+            vs_config: Debug
+          - config: Release
+            vs_config: Release
+          - config: RelWithDebInfo
+            vs_config: RelWithDebInfo
+
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgDirectory: ${{ env.VCPKG_ROOT }}
+          vcpkgGitCommitId: 'd8b7d5c8e5f2a1b3c4d5e6f7a8b9c0d1e2f3a4b5'
+          runVcpkgInstall: true
+          vcpkgArguments: fmt spdlog glm nlohmann-json entt jolt miniaudio sol2 glfw3 imgui stb ktx dds tracy
+
+      - name: Cache vcpkg
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.VCPKG_ROOT }}/installed
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('**/vcpkg.json', '**/CMakeLists.txt') }}
+          restore-keys: vcpkg-${{ runner.os }}-
+
+      - name: Configure CMake
+        run: |
+          cmake -B build -S engine `
+            -G "Visual Studio 17 2022" `
+            -A x64 `
+            -DCMAKE_BUILD_TYPE=${{ matrix.config }} `
+            -DCMAKE_TOOLCHAIN_FILE=${{ env.VCPKG_ROOT }}/scripts/buildsystems/vcpkg.cmake `
+            -DBUILD_RENDERER_DX12=ON `
+            -DBUILD_RENDERER_VULKAN=OFF `
+            -DBUILD_TOOLS=ON `
+            -DBUILD_TESTS=ON `
+            -DENABLE_PIX=ON
+
+      - name: Build
+        run: cmake --build build --config ${{ matrix.config }} --parallel
+
+      - name: Run Tests
+        if: matrix.config != 'Debug'
+        run: ctest --build-config ${{ matrix.config }} --output-on-failure
+
+      - name: Upload Artifacts
+        if: github.event.inputs.upload_artifacts == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoD3Port-Windows-${{ matrix.config }}
+          path: |
+            build/bin/${{ matrix.vs_config }}/CoD3Port.exe
+            build/bin/${{ matrix.vs_config }}/*CoD3Engine*.dll
+            build/bin/${{ matrix.vs_config }}/*CoD3Engine*.lib
+          retention-days: 7
+
+  # ─── Linux Build ────────────────────────────────────────────────────────
+  linux-build:
+    name: Linux (${{ matrix.config }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Debug, Release, RelWithDebInfo]
+
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            ninja-build \
+            libvulkan-dev \
+            libx11-dev \
+            libxrandr-dev \
+            libxinerama-dev \
+            libxcursor-dev \
+            libxi-dev \
+            libxxf86vm-dev \
+            libgl1-mesa-dev \
+            libasound2-dev \
+            libpulse-dev \
+            libudev-dev \
+            libwayland-dev \
+            libxkbcommon-dev
+
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgDirectory: ${{ env.VCPKG_ROOT }}
+          vcpkgGitCommitId: 'd8b7d5c8e5f2a1b3c4d5e6f7a8b9c0d1e2f3a4b5'
+          runVcpkgInstall: true
+          vcpkgArguments: fmt spdlog glm nlohmann-json entt jolt miniaudio sol2 glfw3 imgui stb ktx dds tracy
+
+      - name: Cache vcpkg
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.VCPKG_ROOT }}/installed
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('**/vcpkg.json', '**/CMakeLists.txt') }}
+          restore-keys: vcpkg-${{ runner.os }}-
+
+      - name: Configure CMake
+        run: |
+          cmake -B build -S engine \
+            -G Ninja \
+            -DCMAKE_BUILD_TYPE=${{ matrix.config }} \
+            -DCMAKE_TOOLCHAIN_FILE=${{ env.VCPKG_ROOT }}/scripts/buildsystems/vcpkg.cmake \
+            -DBUILD_RENDERER_DX12=OFF \
+            -DBUILD_RENDERER_VULKAN=ON \
+            -DBUILD_TOOLS=ON \
+            -DBUILD_TESTS=ON
+
+      - name: Build
+        run: cmake --build build --config ${{ matrix.config }} --parallel
+
+      - name: Run Tests
+        if: matrix.config != 'Debug'
+        run: ctest --build-config ${{ matrix.config }} --output-on-failure
+
+      - name: Upload Artifacts
+        if: github.event.inputs.upload_artifacts == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoD3Port-Linux-${{ matrix.config }}
+          path: |
+            build/bin/CoD3Port
+            build/lib/libCoD3Engine*.so
+            build/lib/libCoD3Engine*.a
+          retention-days: 7
+
+  # ─── Static Analysis ────────────────────────────────────────────────────
+  static-analysis:
+    name: Static Analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run clang-tidy
+        run: |
+          sudo apt-get update && sudo apt-get install -y clang-tidy
+          cd engine
+          run-clang-tidy.py -p ../build -header-filter=.* -checks='-*,modernize-*,performance-*,readability-*,bugprone-*,clang-analyzer-*'
+
+      - name: Run cppcheck
+        run: |
+          sudo apt-get install -y cppcheck
+          cppcheck --enable=warning,style,performance,portability \
+            --inline-suppr \
+            --suppress=missingIncludeSystem \
+            --suppress=unmatchedSuppression \
+            --language=c++ \
+            --std=c++20 \
+            -I engine/include \
+            engine/src
+
+  # ─── Release ────────────────────────────────────────────────────────────
+  release:
+    name: Create Release
+    needs: [windows-build, linux-build]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download Windows Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: CoD3Port-Windows-*
+          path: release/windows
+          merge-multiple: true
+
+      - name: Download Linux Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: CoD3Port-Linux-*
+          path: release/linux
+          merge-multiple: true
+
+      - name: Create Release Archives
+        run: |
+          VERSION=${GITHUB_REF_NAME#v}
+
+          # Windows
+          mkdir -p release/CoD3Port-${VERSION}-windows
+          cp -r release/windows/* release/CoD3Port-${VERSION}-windows/
+          # Include tools
+          cp -r tools release/CoD3Port-${VERSION}-windows/
+          cp README.md LICENSE LEGAL.md release/CoD3Port-${VERSION}-windows/
+          cd release && zip -r CoD3Port-${VERSION}-windows.zip CoD3Port-${VERSION}-windows
+
+          # Linux
+          mkdir -p release/CoD3Port-${VERSION}-linux
+          cp -r release/linux/* release/CoD3Port-${VERSION}-linux/
+          cp -r tools release/CoD3Port-${VERSION}-linux/
+          cp README.md LICENSE LEGAL.md release/CoD3Port-${VERSION}-linux/
+          cd release && tar -czf CoD3Port-${VERSION}-linux.tar.gz CoD3Port-${VERSION}-linux
+
+      - name: Generate Checksums
+        run: |
+          cd release
+          sha256sum CoD3Port-*-windows.zip CoD3Port-*-linux.tar.gz > SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            release/CoD3Port-*-windows.zip
+            release/CoD3Port-*-linux.tar.gz
+            release/SHA256SUMS.txt
+          generate_release_notes: true
+          draft: false
+          prerelease: false

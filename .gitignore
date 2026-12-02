@@ -1,0 +1,133 @@
+# CoD3 Port - Git Ignore
+# =======================
+
+# Build directories
+build/
+build_*/
+*.sln
+*.vcxproj*
+*.vcxproj.filters
+*.vcxproj.user
+*.suo
+*.opensdf
+*.sdf
+*.ipch/
+*.aps
+*.ncb
+*.opt
+*.plg
+
+# CMake
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+CMakeScripts/
+*.cmake
+
+# Compiled binaries
+*.exe
+*.dll
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.obj
+*.o
+*.so
+*.a
+*.dylib
+
+# vcpkg
+vcpkg/
+vcpkg.exe
+vcpkg-cache/
+installed/
+
+# IDE/Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.txt
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Logs
+*.log
+logs/
+*.txt
+
+# Asset directories (user-generated, not committed)
+assets/
+assets_*/
+extracted/
+converted/
+*.gltf
+*.bin
+*.ktx2
+*.dds
+*.ogg
+*.json
+*.nav
+
+# Shader cache
+shadercache/
+*.dxil
+*.spv
+*.pso
+
+# Profiling
+*.trace
+*.tracy
+tracy-*
+
+# Testing
+test-results/
+coverage/
+*.gcno
+*.gcda
+*.gcov
+
+# Temporary
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Package
+*.zip
+*.tar.gz
+*.msi
+*.wixobj
+*.wixpdb
+
+# Dependency directories
+packages/
+node_modules/
+__pycache__/
+*.pyc
+*.pyo
+
+# Local config
+local.properties
+local.config
+.env
+.env.local
+
+# Generated documentation
+docs/api/
+docs/html/
+docs/latex/
+
+# Asset pipeline output (keep tools, ignore output)
+tools/asset-extractor/__pycache__/
+tools/asset-converter/__pycache__/
+tools/ghidra-scripts/__pycache__/
+
+# OS specific
+*.orig
+*.rej
