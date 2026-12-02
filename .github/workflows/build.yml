@@ -20,9 +20,7 @@ jobs:
   windows-build:
     name: Windows (${{ matrix.config }})
     runs-on: windows-latest
-    timeout-minutes: 45
-    # working-directory a nivel JOB - esto SÍ funciona
-    working-directory: engine
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -39,14 +37,32 @@ jobs:
         with:
           submodules: recursive
 
+      # ─── Setup vcpkg MANUAL (sin action buggy) ────────────────────────
       - name: Setup vcpkg
-        uses: lukka/run-vcpkg@v11
-        with:
-          vcpkgDirectory: ${{ env.VCPKG_ROOT }}
-          vcpkgGitCommitId: 'd8b7d5c8e5f2a1b3c4d5e6f7a8b9c0d1e2f3a4b5'
-          runVcpkgInstall: true
-          vcpkgArguments: fmt spdlog glm nlohmann-json entt jolt miniaudio sol2 glfw3 imgui stb ktx dds tracy cgltf enet catch2
-          # vcpkgManifestPath: engine/vcpkg.json  # Alternativa explícita
+        shell: pwsh
+        run: |
+          # Clonar vcpkg si no existe en cache
+          if (-not (Test-Path "${{ env.VCPKG_ROOT }}/.git")) {
+            Write-Host "Clonando vcpkg..."
+            git clone https://github.com/microsoft/vcpkg.git "${{ env.VCPKG_ROOT }}"
+          } else {
+            Write-Host "vcpkg ya existe, actualizando..."
+            cd "${{ env.VCPKG_ROOT }}"
+            git pull
+          }
+
+          # Bootstrap
+          cd "${{ env.VCPKG_ROOT }}"
+          .\bootstrap-vcpkg.bat
+
+      - name: Install dependencies (vcpkg install)
+        shell: pwsh
+        run: |
+          cd "${{ env.VCPKG_ROOT }}"
+          # Instalar desde engine/vcpkg.json
+          .\vcpkg install --x-manifest-root="${{ github.workspace }}/engine" `
+            --triplet=x64-windows `
+            --feature-flags=manifests
 
       - name: Cache vcpkg
         uses: actions/cache@v4
@@ -55,7 +71,9 @@ jobs:
           key: vcpkg-${{ runner.os }}-${{ hashFiles('engine/vcpkg.json', 'engine/CMakeLists.txt') }}
           restore-keys: vcpkg-${{ runner.os }}-
 
+      # ─── Configure & Build (desde engine/) ────────────────────────────
       - name: Configure CMake
+        working-directory: engine
         run: |
           cmake -B build -S . `
             -G "Visual Studio 17 2022" `
@@ -69,9 +87,12 @@ jobs:
             -DENABLE_PIX=ON
 
       - name: Build
+        working-directory: engine
         run: cmake --build build --config ${{ matrix.config }} --parallel
 
+      # ─── Artifact ─────────────────────────────────────────────────────
       - name: Prepare artifact
+        working-directory: engine
         shell: pwsh
         run: |
           $config = "${{ matrix.config }}"
@@ -88,7 +109,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact_name }}
-          path: artifact-${{ matrix.artifact_name }}/
+          path: engine/artifact-${{ matrix.artifact_name }}/
           retention-days: 30
 
       - name: Create Release
@@ -96,8 +117,8 @@ jobs:
         uses: softprops/action-gh-release@v1
         with:
           files: |
-            artifact-${{ matrix.artifact_name }}/CoD3Port.exe
-            artifact-${{ matrix.artifact_name }}/*.dll
+            engine/artifact-${{ matrix.artifact_name }}/CoD3Port.exe
+            engine/artifact-${{ matrix.artifact_name }}/*.dll
           generate_release_notes: true
           draft: false
           prerelease: false
