@@ -35,19 +35,72 @@ jobs:
           Write-Host "vcpkg root: $vcpkgRoot"
           Write-Host "vcpkg.exe exists: $(Test-Path "$vcpkgRoot/vcpkg.exe")"
           Write-Host "Toolchain exists: $(Test-Path "$vcpkgRoot/scripts/buildsystems/vcpkg.cmake")"
-          Write-Host "Triplet being used: x64-windows"
           Write-Host "Installed dirs:"
           ls "$vcpkgRoot/installed/" 2>$null | Select-Object Name
-          # Probar instalación explícita
+
+      - name: Configure CMake
+        working-directory: engine
+        run: |
+          $vcpkgRoot = "$env:GITHUB_WORKSPACE/vcpkg"
+          if (-not (Test-Path "$vcpkgRoot/scripts/buildsystems/vcpkg.cmake")) {
+            Write-Error "Toolchain file not found!"
+            exit 1
+          }
+          cmake -B build -S . -G "Ninja" `
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo `
+            -DCMAKE_TOOLCHAIN_FILE="$vcpkgRoot/scripts/buildsystems/vcpkg.cmake" `
+            -DBUILD_RENDERER_DX12=ON `
+            -DBUILD_TOOLS=ON `
+            -DBUILD_TESTS=OFF
+
+      - name: Build
+        working-directory: engine
+        run: cmake --build build --config RelWithDebInfo --parallel
+
+      - name: Package artifact
+        working-directory: engine
+        run: |
+          $out =
+Set-Content -Path .github\workflows\build.yml -Value @'
+name: Build Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    name: Build Windows
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup vcpkg (manual)
+        run: |
+          $vcpkgRoot = "$env:GITHUB_WORKSPACE/vcpkg"
+          if (-not (Test-Path "$vcpkgRoot/vcpkg.exe")) {
+            Write-Host "Clonando vcpkg..."
+            git clone https://github.com/microsoft/vcpkg.git "$vcpkgRoot"
+            cd "$vcpkgRoot"
+            .\bootstrap-vcpkg.bat -disableMetrics
+          }
           cd "$vcpkgRoot"
-          .\vcpkg install fmt spdlog glm nlohmann-json entt bullet3 miniaudio sol2 glfw3 imgui stb ktx tracy cgltf enet catch2 --triplet=x64-windows-static-md
+          .\vcpkg install --x-manifest-root="$env:GITHUB_WORKSPACE/engine" --triplet=x64-windows-static-md
+
+      - name: Verify vcpkg installation
         run: |
           $vcpkgRoot = "$env:GITHUB_WORKSPACE/vcpkg"
           Write-Host "vcpkg root: $vcpkgRoot"
           Write-Host "vcpkg.exe exists: $(Test-Path "$vcpkgRoot/vcpkg.exe")"
           Write-Host "Toolchain exists: $(Test-Path "$vcpkgRoot/scripts/buildsystems/vcpkg.cmake")"
-          Write-Host "Installed packages:"
-          ls "$vcpkgRoot/installed/x64-windows/" 2>$null | Select-Object Name
+          Write-Host "Installed dirs:"
+          ls "$vcpkgRoot/installed/" 2>$null | Select-Object Name
 
       - name: Configure CMake
         working-directory: engine
@@ -73,8 +126,8 @@ jobs:
         run: |
           $out = "artifact"
           New-Item -ItemType Directory -Force -Path $out
-          Copy-Item "build/bin/RelWithDebInfo/CoD3Port.exe" $out/
-          Copy-Item "build/bin/RelWithDebInfo/*CoD3Engine*.dll" $out/ -ErrorAction SilentlyContinue
+          Copy-Item "build/RelWithDebInfo/CoD3Port.exe" $out/
+          Copy-Item "build/RelWithDebInfo/*CoD3Engine*.dll" $out/ -ErrorAction SilentlyContinue
           Copy-Item "../../tools" $out/ -Recurse -Force
           Copy-Item "../../README.md" $out/ -ErrorAction SilentlyContinue
           Copy-Item "../../LEGAL.md" $out/ -ErrorAction SilentlyContinue
