@@ -1,4 +1,4 @@
-﻿name: Build CoD3 Port
+﻿name: Build Windows
 on:
   push:
     branches: [main]
