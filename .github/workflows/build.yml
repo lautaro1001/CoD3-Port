@@ -49,6 +49,25 @@ jobs:
         working-directory: engine
         run: |
           $vcpkgRoot = "$env:GITHUB_WORKSPACE/vcpkg"
+          Write-Host "=== CMake Diagnostics ==="
+          Write-Host "vcpkgRoot: $vcpkgRoot"
+          Write-Host "Toolchain exists: $(Test-Path "$vcpkgRoot/scripts/buildsystems/vcpkg.cmake")"
+          Write-Host "CMake version: $(cmake --version)"
+          Write-Host "=== Running CMake ==="
+          if (-not (Test-Path "$vcpkgRoot/scripts/buildsystems/vcpkg.cmake")) {
+            Write-Error "Toolchain file not found!"
+            exit 1
+          }
+          cmake -B build -S . -G "Ninja" `
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo `
+            -DCMAKE_TOOLCHAIN_FILE="$vcpkgRoot/scripts/buildsystems/vcpkg.cmake" `
+            -DBUILD_RENDERER_DX12=ON `
+            -DBUILD_TOOLS=ON `
+            -DBUILD_TESTS=OFF `
+            -DCMAKE_FIND_DEBUG_MODE=ON
+        working-directory: engine
+        run: |
+          $vcpkgRoot = "$env:GITHUB_WORKSPACE/vcpkg"
           if (-not (Test-Path "$vcpkgRoot/scripts/buildsystems/vcpkg.cmake")) {
             Write-Error "Toolchain file not found!"
             exit 1
