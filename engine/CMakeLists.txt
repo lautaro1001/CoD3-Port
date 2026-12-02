@@ -37,9 +37,12 @@ option(ENABLE_PIX "Enable PIX/GPU profiling markers" ON)
 option(ENABLE_TELEMETRY "Enable runtime telemetry/crash reporting" OFF)
 option(USE_VCPKG "Use vcpkg for dependencies" ON)
 
-# DirectX12 y DXC son parte del Windows SDK, NO de vcpkg
-find_package(DirectX12 REQUIRED)
-find_package(DXC REQUIRED)
+# DirectX12 y DXC: usar find_package nativo de CMake (requiere CMake 3.19+)
+# En Windows con Windows SDK instalado, CMake los encuentra automáticamente
+if(BUILD_RENDERER_DX12)
+    find_package(DirectX12 REQUIRED)
+    find_package(DXC REQUIRED)
+endif()
 
 if(BUILD_RENDERER_VULKAN)
     find_package(Vulkan REQUIRED)
