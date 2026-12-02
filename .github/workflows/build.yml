@@ -27,7 +27,7 @@ jobs:
             .\bootstrap-vcpkg.bat -disableMetrics
           }
           cd "$vcpkgRoot"
-          .\vcpkg install --x-manifest-root="$env:GITHUB_WORKSPACE/engine" --triplet=x64-windows
+          .\vcpkg install --x-manifest-root="$env:GITHUB_WORKSPACE/engine" --triplet=x64-windows-static-md
 
       - name: Verify vcpkg installation
         run: |
@@ -40,7 +40,7 @@ jobs:
           ls "$vcpkgRoot/installed/" 2>$null | Select-Object Name
           # Probar instalación explícita
           cd "$vcpkgRoot"
-          .\vcpkg install fmt spdlog glm nlohmann-json entt bullet3 miniaudio sol2 glfw3 imgui stb ktx tracy cgltf enet catch2 --triplet=x64-windows
+          .\vcpkg install fmt spdlog glm nlohmann-json entt bullet3 miniaudio sol2 glfw3 imgui stb ktx tracy cgltf enet catch2 --triplet=x64-windows-static-md
         run: |
           $vcpkgRoot = "$env:GITHUB_WORKSPACE/vcpkg"
           Write-Host "vcpkg root: $vcpkgRoot"
