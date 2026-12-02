@@ -1,14 +1,10 @@
-# .github/workflows/build.yml
-name: Build CoD3 Port
-
+﻿name: Build CoD3 Port
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: write
-
 jobs:
   build:
     name: Build Windows
@@ -17,12 +13,10 @@ jobs:
     defaults:
       run:
         shell: pwsh
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Setup vcpkg (manual, sin action)
+      - name: Setup vcpkg (manual)
         run: |
           $vcpkgRoot = "$env:GITHUB_WORKSPACE/vcpkg"
           if (-not (Test-Path "$vcpkgRoot/vcpkg.exe")) {
@@ -31,17 +25,14 @@ jobs:
             cd "$vcpkgRoot"
             .\bootstrap-vcpkg.bat -disableMetrics
           }
-          # Install packages from engine/vcpkg.json
           cd "$vcpkgRoot"
           .\vcpkg install --x-manifest-root="$env:GITHUB_WORKSPACE/engine" --triplet=x64-windows
-
       - name: Cache vcpkg
         uses: actions/cache@v4
         with:
           path: ${{ github.workspace }}/vcpkg/installed
           key: vcpkg-${{ hashFiles('engine/vcpkg.json') }}
           restore-keys: vcpkg-
-
       - name: Configure CMake
         working-directory: engine
         run: |
@@ -54,11 +45,9 @@ jobs:
             -DBUILD_RENDERER_DX12=ON `
             -DBUILD_TOOLS=ON `
             -DBUILD_TESTS=OFF
-
       - name: Build
         working-directory: engine
         run: cmake --build build --config RelWithDebInfo --parallel
-
       - name: Package artifact
         working-directory: engine
         run: |
@@ -70,14 +59,12 @@ jobs:
           Copy-Item "../../README.md" $out/ -ErrorAction SilentlyContinue
           Copy-Item "../../LEGAL.md" $out/ -ErrorAction SilentlyContinue
           Copy-Item "../../LICENSE" $out/ -ErrorAction SilentlyContinue
-
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: CoD3Port-Windows
           path: engine/artifact/
           retention-days: 30
-
       - name: Create Release (on tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v1
