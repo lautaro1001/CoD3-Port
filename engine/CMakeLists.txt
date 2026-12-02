@@ -37,34 +37,74 @@ option(ENABLE_PIX "Enable PIX/GPU profiling markers" ON)
 option(ENABLE_TELEMETRY "Enable runtime telemetry/crash reporting" OFF)
 option(USE_VCPKG "Use vcpkg for dependencies" ON)
 
-# DirectX12 y DXC: intentar find_package nativo, fallback a búsqueda manual
+# DirectX12 y DXC: búsqueda robusta en Windows SDK
 if(BUILD_RENDERER_DX12)
-    # Intentar find_package nativo (CMake 3.19+)
+    # 1. Intentar find_package nativo (CMake 3.19+)
     find_package(DirectX12 QUIET)
     find_package(DXC QUIET)
     
     if(NOT DirectX12_FOUND)
-        # Fallback: buscar en Windows SDK paths conocidos
-        message(WARNING "DirectX12 not found via find_package, attempting manual detection...")
-        set(WindowsSDK_DIR "$ENV{WindowsSdkDir}")
-        if(WindowsSDK_DIR)
-            set(DirectX12_INCLUDE_DIRS "${WindowsSDK_DIR}Include/10.0.19041.0/um")
-            set(DirectX12_LIBRARY_DIRS "${WindowsSDK_DIR}Lib/10.0.19041.0/um/x64")
-            set(DirectX12_FOUND TRUE)
-            message(STATUS "DirectX12 found via WindowsSdkDir: ${WindowsSDK_DIR}")
-        else()
-            message(FATAL_ERROR "DirectX12 not found and WindowsSdkDir not set")
+        # Buscar Windows SDK en ubicaciones estándar
+        message(STATUS "DirectX12 not found via find_package, searching Windows SDK...")
+        
+        # Rutas comunes de Windows SDK
+        set(WINDOWS_SDK_PATHS
+            "$ENV{WindowsSdkDir}"
+            "$ENV{WindowsSDKDir}"
+            "C:/Program Files (x86)/Windows Kits/10"
+            "C:/Program Files/Windows Kits/10"
+        )
+        
+        foreach(sdk_path ${WINDOWS_SDK_PATHS})
+            if(sdk_path AND EXISTS "${sdk_path}")
+                # Buscar versión 10.0.xxxxxx
+                file(GLOB sdk_versions "${sdk_path}/Include/10.0.*")
+                if(sdk_versions)
+                    # Tomar la versión más reciente
+                    list(SORT sdk_versions)
+                    list(REVERSE sdk_versions)
+                    list(GET sdk_versions 0 latest_sdk)
+                    
+                    set(DirectX12_INCLUDE_DIRS "${latest_sdk}/um")
+                    set(DirectX12_LIBRARY_DIRS "${sdk_path}/Lib/${latest_sdk}/um/x64")
+                    
+                    # Verificar que existen los headers/libs clave
+                    if(EXISTS "${DirectX12_INCLUDE_DIRS}/d3d12.h" AND EXISTS "${DirectX12_LIBRARY_DIRS}/d3d12.lib")
+                        set(DirectX12_FOUND TRUE)
+                        set(DirectX12_INCLUDE_DIRS "${DirectX12_INCLUDE_DIRS}")
+                        set(DirectX12_LIBRARIES "d3d12;dxgi;dxguid")
+                        message(STATUS "DirectX12 found at: ${latest_sdk}")
+                        break()
+                    endif()
+                endif()
+            endif()
+        endforeach()
+        
+        if(NOT DirectX12_FOUND)
+            message(FATAL_ERROR "DirectX12 not found in any standard Windows SDK location")
         endif()
     endif()
     
     if(NOT DXC_FOUND)
-        # DXC viene con Windows SDK o como paquete separado
-        find_path(DXC_INCLUDE_DIR dxcapi.h PATHS "${WindowsSDK_DIR}Include/10.0.19041.0" PATH_SUFFIXES um)
-        find_library(DXC_LIBRARY dxcompiler PATHS "${WindowsSDK_DIR}Lib/10.0.19041.0/um/x64")
-        if(DXC_INCLUDE_DIR AND DXC_LIBRARY)
-            set(DXC_FOUND TRUE)
-        else()
-            message(WARNING "DXC not found, shader compilation may not work")
+        # Buscar DXC (DirectX Shader Compiler)
+        if(DirectX12_FOUND)
+            # DXC suele estar en la misma SDK
+            find_path(DXC_INCLUDE_DIR dxcapi.h PATHS "${DirectX12_INCLUDE_DIRS}/../.." PATH_SUFFIXES include)
+            find_library(DXC_LIBRARY dxcompiler PATHS "${DirectX12_LIBRARY_DIRS}/../../Lib" PATH_SUFFIXES x64)
+            if(DXC_INCLUDE_DIR AND DXC_LIBRARY)
+                set(DXC_FOUND TRUE)
+                set(DXC_INCLUDE_DIRS ${DXC_INCLUDE_DIR})
+                set(DXC_LIBRARIES ${DXC_LIBRARY})
+            else()
+                # Buscar en SDK standalone
+                find_path(DXC_INCLUDE_DIR dxcapi.h PATHS "C:/Program Files (x86)/Windows Kits/10" PATH_SUFFIXES include)
+                find_library(DXC_LIBRARY dxcompiler PATHS "C:/Program Files (x86)/Windows Kits/10" PATH_SUFFIXES Lib)
+                if(DXC_INCLUDE_DIR AND DXC_LIBRARY)
+                    set(DXC_FOUND TRUE)
+                else()
+                    message(WARNING "DXC not found, shader compilation may not work")
+                endif()
+            endif()
         endif()
     endif()
 endif()
