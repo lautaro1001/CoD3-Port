@@ -38,7 +38,6 @@ jobs:
           Write-Host "Toolchain exists: $(Test-Path "$vcpkgRoot/scripts/buildsystems/vcpkg.cmake")"
           Write-Host "Installed dirs:"
           ls "$vcpkgRoot/installed/" 2>$null | Select-Object Name
-          # Verificar paquetes críticos
           $packages = "fmt","spdlog","glm","nlohmann-json","entt","bullet3","miniaudio","sol2","glfw3","imgui","stb","ktx","tracy","cgltf","enet","catch2"
           foreach ($pkg in $packages) {
             $path = "$vcpkgRoot/installed/x64-windows-static-md/packages/$pkg*"
@@ -65,19 +64,6 @@ jobs:
             -DBUILD_TOOLS=ON `
             -DBUILD_TESTS=OFF `
             -DCMAKE_FIND_DEBUG_MODE=ON
-        working-directory: engine
-        run: |
-          $vcpkgRoot = "$env:GITHUB_WORKSPACE/vcpkg"
-          if (-not (Test-Path "$vcpkgRoot/scripts/buildsystems/vcpkg.cmake")) {
-            Write-Error "Toolchain file not found!"
-            exit 1
-          }
-          cmake -B build -S . -G "Ninja" `
-            -DCMAKE_BUILD_TYPE=RelWithDebInfo `
-            -DCMAKE_TOOLCHAIN_FILE="$vcpkgRoot/scripts/buildsystems/vcpkg.cmake" `
-            -DBUILD_RENDERER_DX12=ON `
-            -DBUILD_TOOLS=ON `
-            -DBUILD_TESTS=OFF
 
       - name: Build
         working-directory: engine
