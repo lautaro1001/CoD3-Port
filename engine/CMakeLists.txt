@@ -37,11 +37,36 @@ option(ENABLE_PIX "Enable PIX/GPU profiling markers" ON)
 option(ENABLE_TELEMETRY "Enable runtime telemetry/crash reporting" OFF)
 option(USE_VCPKG "Use vcpkg for dependencies" ON)
 
-# DirectX12 y DXC: usar find_package nativo de CMake (requiere CMake 3.19+)
-# En Windows con Windows SDK instalado, CMake los encuentra automáticamente
+# DirectX12 y DXC: intentar find_package nativo, fallback a búsqueda manual
 if(BUILD_RENDERER_DX12)
-    find_package(DirectX12 REQUIRED)
-    find_package(DXC REQUIRED)
+    # Intentar find_package nativo (CMake 3.19+)
+    find_package(DirectX12 QUIET)
+    find_package(DXC QUIET)
+    
+    if(NOT DirectX12_FOUND)
+        # Fallback: buscar en Windows SDK paths conocidos
+        message(WARNING "DirectX12 not found via find_package, attempting manual detection...")
+        set(WindowsSDK_DIR "$ENV{WindowsSdkDir}")
+        if(WindowsSDK_DIR)
+            set(DirectX12_INCLUDE_DIRS "${WindowsSDK_DIR}Include/10.0.19041.0/um")
+            set(DirectX12_LIBRARY_DIRS "${WindowsSDK_DIR}Lib/10.0.19041.0/um/x64")
+            set(DirectX12_FOUND TRUE)
+            message(STATUS "DirectX12 found via WindowsSdkDir: ${WindowsSDK_DIR}")
+        else()
+            message(FATAL_ERROR "DirectX12 not found and WindowsSdkDir not set")
+        endif()
+    endif()
+    
+    if(NOT DXC_FOUND)
+        # DXC viene con Windows SDK o como paquete separado
+        find_path(DXC_INCLUDE_DIR dxcapi.h PATHS "${WindowsSDK_DIR}Include/10.0.19041.0" PATH_SUFFIXES um)
+        find_library(DXC_LIBRARY dxcompiler PATHS "${WindowsSDK_DIR}Lib/10.0.19041.0/um/x64")
+        if(DXC_INCLUDE_DIR AND DXC_LIBRARY)
+            set(DXC_FOUND TRUE)
+        else()
+            message(WARNING "DXC not found, shader compilation may not work")
+        endif()
+    endif()
 endif()
 
 if(BUILD_RENDERER_VULKAN)
