@@ -1,7 +1,4 @@
 # .github/workflows/build.yml
-# CoD3 Port - GitHub Actions CI/CD
-# Compila automáticamente en Windows (MSVC) y sube el .exe como artifact
-
 name: Build CoD3 Port
 
 on:
@@ -10,14 +7,14 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main]
-  workflow_dispatch:  # Botón "Run workflow" manual en GitHub
+  workflow_dispatch:
 
 env:
   VCPKG_ROOT: ${{ github.workspace }}/vcpkg
   BUILD_CONFIG: RelWithDebInfo
 
 permissions:
-  contents: write  # Para crear releases
+  contents: write
 
 jobs:
   windows-build:
@@ -35,13 +32,11 @@ jobs:
             artifact_name: CoD3Port-Windows-Release
 
     steps:
-      # ─── Checkout ──────────────────────────────────────────────────────
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      # ─── Setup vcpkg (con cache) ──────────────────────────────────────
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
         with:
@@ -49,18 +44,19 @@ jobs:
           vcpkgGitCommitId: 'd8b7d5c8e5f2a1b3c4d5e6f7a8b9c0d1e2f3a4b5'
           runVcpkgInstall: true
           vcpkgArguments: fmt spdlog glm nlohmann-json entt jolt miniaudio sol2 glfw3 imgui stb ktx dds tracy cgltf enet catch2
+          workingDirectory: engine  # ← FIX: vcpkg.json está en engine/
 
       - name: Cache vcpkg
         uses: actions/cache@v4
         with:
           path: ${{ env.VCPKG_ROOT }}/installed
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('**/vcpkg.json', '**/CMakeLists.txt') }}
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('engine/vcpkg.json', 'engine/CMakeLists.txt') }}
           restore-keys: vcpkg-${{ runner.os }}-
 
-      # ─── Configure CMake (MSVC - nativo en runner Windows) ────────────
       - name: Configure CMake
+        working-directory: engine  # ← IMPORTANTE: CMakeLists.txt está en engine/
         run: |
-          cmake -B build -S engine `
+          cmake -B build -S . `
             -G "Visual Studio 17 2022" `
             -A x64 `
             -DCMAKE_BUILD_TYPE=${{ matrix.config }} `
@@ -71,31 +67,23 @@ jobs:
             -DBUILD_TESTS=OFF `
             -DENABLE_PIX=ON
 
-      # ─── Build ─────────────────────────────────────────────────────────
       - name: Build
+        working-directory: engine
         run: cmake --build build --config ${{ matrix.config }} --parallel
 
-      # ─── Collect binaries ──────────────────────────────────────────────
       - name: Prepare artifact
         shell: pwsh
         run: |
           $config = "${{ matrix.config }}"
           $artifactDir = "artifact-${{ matrix.artifact_name }}"
           New-Item -ItemType Directory -Force -Path $artifactDir
-
-          # Copiar exe y DLLs del engine
-          Copy-Item "build/bin/$config/CoD3Port.exe" $artifactDir/ -ErrorAction Stop
-          Copy-Item "build/bin/$config/*CoD3Engine*.dll" $artifactDir/ -ErrorAction SilentlyContinue
-
-          # Copiar tools (para extraer/convertir assets)
+          Copy-Item "engine/build/bin/$config/CoD3Port.exe" $artifactDir/ -ErrorAction Stop
+          Copy-Item "engine/build/bin/$config/*CoD3Engine*.dll" $artifactDir/ -ErrorAction SilentlyContinue
           Copy-Item "tools" $artifactDir/ -Recurse -Force
-
-          # Documentación esencial
           Copy-Item "README.md" $artifactDir/ -ErrorAction SilentlyContinue
           Copy-Item "LEGAL.md" $artifactDir/ -ErrorAction SilentlyContinue
           Copy-Item "LICENSE" $artifactDir/ -ErrorAction SilentlyContinue
 
-      # ─── Upload artifact ───────────────────────────────────────────────
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -103,7 +91,6 @@ jobs:
           path: artifact-${{ matrix.artifact_name }}/
           retention-days: 30
 
-      # ─── Create Release on tag (v1.0.0, v0.1.0, etc.) ────────────────
       - name: Create Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v1
