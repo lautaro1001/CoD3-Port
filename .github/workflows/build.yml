@@ -9,7 +9,7 @@ jobs:
   build:
     name: Build Windows
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         shell: pwsh
@@ -27,7 +27,8 @@ jobs:
             .\bootstrap-vcpkg.bat -disableMetrics
           }
           cd "$vcpkgRoot"
-          .\vcpkg install --x-manifest-root="$env:GITHUB_WORKSPACE/engine" --triplet=x64-windows-static-md
+          Write-Host "Instalando paquetes..."
+          .\vcpkg install fmt spdlog glm nlohmann-json entt bullet3 miniaudio sol2 glfw3 imgui stb ktx tracy cgltf enet catch2 --triplet=x64-windows-static-md
 
       - name: Verify vcpkg installation
         run: |
@@ -37,6 +38,12 @@ jobs:
           Write-Host "Toolchain exists: $(Test-Path "$vcpkgRoot/scripts/buildsystems/vcpkg.cmake")"
           Write-Host "Installed dirs:"
           ls "$vcpkgRoot/installed/" 2>$null | Select-Object Name
+          # Verificar paquetes críticos
+          $packages = "fmt","spdlog","glm","nlohmann-json","entt","bullet3","miniaudio","sol2","glfw3","imgui","stb","ktx","tracy","cgltf","enet","catch2"
+          foreach ($pkg in $packages) {
+            $path = "$vcpkgRoot/installed/x64-windows-static-md/packages/$pkg*"
+            if (Test-Path $path) { Write-Host "✓ $pkg" } else { Write-Host "✗ $pkg MISSING" }
+          }
 
       - name: Configure CMake
         working-directory: engine
