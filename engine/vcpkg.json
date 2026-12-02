@@ -8,7 +8,7 @@
     "glm",
     "nlohmann-json",
     "entt",
-    "jolt-physics",
+    "bullet3",
     "miniaudio",
     "sol2",
     "glfw3",
