@@ -21,6 +21,8 @@ jobs:
     name: Windows (${{ matrix.config }})
     runs-on: windows-latest
     timeout-minutes: 45
+    # working-directory a nivel JOB - esto SÍ funciona
+    working-directory: engine
     strategy:
       fail-fast: false
       matrix:
@@ -44,7 +46,7 @@ jobs:
           vcpkgGitCommitId: 'd8b7d5c8e5f2a1b3c4d5e6f7a8b9c0d1e2f3a4b5'
           runVcpkgInstall: true
           vcpkgArguments: fmt spdlog glm nlohmann-json entt jolt miniaudio sol2 glfw3 imgui stb ktx dds tracy cgltf enet catch2
-          workingDirectory: engine  # ← FIX: vcpkg.json está en engine/
+          # vcpkgManifestPath: engine/vcpkg.json  # Alternativa explícita
 
       - name: Cache vcpkg
         uses: actions/cache@v4
@@ -54,7 +56,6 @@ jobs:
           restore-keys: vcpkg-${{ runner.os }}-
 
       - name: Configure CMake
-        working-directory: engine  # ← IMPORTANTE: CMakeLists.txt está en engine/
         run: |
           cmake -B build -S . `
             -G "Visual Studio 17 2022" `
@@ -68,7 +69,6 @@ jobs:
             -DENABLE_PIX=ON
 
       - name: Build
-        working-directory: engine
         run: cmake --build build --config ${{ matrix.config }} --parallel
 
       - name: Prepare artifact
@@ -77,12 +77,12 @@ jobs:
           $config = "${{ matrix.config }}"
           $artifactDir = "artifact-${{ matrix.artifact_name }}"
           New-Item -ItemType Directory -Force -Path $artifactDir
-          Copy-Item "engine/build/bin/$config/CoD3Port.exe" $artifactDir/ -ErrorAction Stop
-          Copy-Item "engine/build/bin/$config/*CoD3Engine*.dll" $artifactDir/ -ErrorAction SilentlyContinue
-          Copy-Item "tools" $artifactDir/ -Recurse -Force
-          Copy-Item "README.md" $artifactDir/ -ErrorAction SilentlyContinue
-          Copy-Item "LEGAL.md" $artifactDir/ -ErrorAction SilentlyContinue
-          Copy-Item "LICENSE" $artifactDir/ -ErrorAction SilentlyContinue
+          Copy-Item "build/bin/$config/CoD3Port.exe" $artifactDir/ -ErrorAction Stop
+          Copy-Item "build/bin/$config/*CoD3Engine*.dll" $artifactDir/ -ErrorAction SilentlyContinue
+          Copy-Item "../../tools" $artifactDir/ -Recurse -Force
+          Copy-Item "../../README.md" $artifactDir/ -ErrorAction SilentlyContinue
+          Copy-Item "../../LEGAL.md" $artifactDir/ -ErrorAction SilentlyContinue
+          Copy-Item "../../LICENSE" $artifactDir/ -ErrorAction SilentlyContinue
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
