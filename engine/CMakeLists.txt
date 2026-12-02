@@ -37,6 +37,7 @@ option(ENABLE_PIX "Enable PIX/GPU profiling markers" ON)
 option(ENABLE_TELEMETRY "Enable runtime telemetry/crash reporting" OFF)
 option(USE_VCPKG "Use vcpkg for dependencies" ON)
 
+# DirectX12 y DXC son parte del Windows SDK, NO de vcpkg
 find_package(DirectX12 REQUIRED)
 find_package(DXC REQUIRED)
 
@@ -45,6 +46,7 @@ if(BUILD_RENDERER_VULKAN)
 endif()
 
 if(USE_VCPKG)
+    # Paquetes vcpkg - nombres exactos
     find_package(fmt CONFIG REQUIRED)
     find_package(spdlog CONFIG REQUIRED)
     find_package(glm CONFIG REQUIRED)
@@ -57,8 +59,10 @@ if(USE_VCPKG)
     find_package(imgui CONFIG REQUIRED)
     find_package(stb CONFIG REQUIRED)
     find_package(ktx CONFIG REQUIRED)
-    find_package(dds CONFIG REQUIRED)
     find_package(tracy CONFIG REQUIRED)
+    find_package(cgltf CONFIG REQUIRED)
+    find_package(enet CONFIG REQUIRED)
+    find_package(Catch2 CONFIG REQUIRED)  # Catch2 con mayúscula
 else()
     find_package(fmt REQUIRED)
     find_package(spdlog REQUIRED)
@@ -72,8 +76,10 @@ else()
     find_package(imgui REQUIRED)
     find_package(stb REQUIRED)
     find_package(ktx REQUIRED)
-    find_package(dds REQUIRED)
     find_package(tracy REQUIRED)
+    find_package(cgltf REQUIRED)
+    find_package(enet REQUIRED)
+    find_package(Catch2 REQUIRED)
 endif()
 
 add_compile_definitions(
@@ -83,7 +89,7 @@ add_compile_definitions(
     NOMINMAX
     WIN32_LEAN_AND_MEAN
     _CRT_SECURE_NO_WARNINGS
-    _SILENCE_CXX17_OLD_ALLOCATOR_MEMBERS_DEPRECATION_WARNING
+    _SILENCE_CXX17_OLD_ALLOCATOR_MEMBERS_DEPRECIATION_WARNING
 )
 
 if(ENABLE_PIX)
@@ -143,7 +149,7 @@ add_executable(CoD3Port WIN32
     src/platform/win32/WinMain.cpp
 )
 
-target_link_libraries(CoD3Port PRIVATE CoD3Engine)
+# target_link_libraries(CoD3Port PRIVATE CoD3Engine)
 
 if(WIN32)
     target_sources(CoD3Port PRIVATE
@@ -151,19 +157,17 @@ if(WIN32)
     )
 endif()
 
-install(TARGETS CoD3Engine CoD3Port
+install(TARGETS CoD3Port
     RUNTIME DESTINATION bin
-    LIBRARY DESTINATION lib
-    ARCHIVE DESTINATION lib
-    INCLUDES DESTINATION include
 )
 
-install(DIRECTORY ${ENGINE_INCLUDE}/ DESTINATION include
-    FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp" PATTERN "*.inl")
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/ DESTINATION include
+    FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp" PATTERN "*.inl"
+)
 
 include(CPack)
 set(CPACK_PACKAGE_NAME "CoD3Port")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Native Windows 10 Port of Call of Duty 3")
-set(CPACK_PACKAGE_VENDOR "CoD3Port Team")
+set(CPACK_PACKAGE_VENDOR "CoD3Port Team"
 set(CPACK_GENERATOR "WIX;ZIP")
