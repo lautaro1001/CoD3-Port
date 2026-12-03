@@ -135,8 +135,14 @@ set(USE_VCPKG OFF)
 # WinMain.cpp debe existir
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/win32/WinMain.cpp")
     add_executable(CoD3Port WIN32
-        src/platform/win32/WinMain.cpp
-    )
+    src/platform/win32/WinMain.cpp
+)
+
+target_include_directories(CoD3Port PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core
+)
     
     # Resource file opcional
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/win32/CoD3Port.rc")
@@ -164,3 +170,4 @@ set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Native Windows 10 Port of Call of Duty 3")
 set(CPACK_PACKAGE_VENDOR "CoD3Port Team")
 set(CPACK_GENERATOR "WIX;ZIP")
+
