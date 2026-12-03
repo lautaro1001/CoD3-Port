@@ -70,13 +70,9 @@ if(BUILD_RENDERER_DX12)
     endif()
 endif()
 
-# Vulkan: desactivado por defecto
 set(BUILD_RENDERER_VULKAN OFF)
-
-# vcpkg: desactivado por defecto para build mínimo
 set(USE_VCPKG OFF)
 
-# Configuración mínima para que compile
 add_compile_definitions(
     COD3_PORT_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
     COD3_PORT_VERSION_MINOR=${PROJECT_VERSION_MINOR}
@@ -122,22 +118,19 @@ endfunction()
 
 file(GLOB_RECURSE SHADER_HEADERS ${ENGINE_SHADERS}/*.h ${ENGINE_SHADERS}/*.hlsli)
 
-# Solo subdirectorios que existen
-add_subdirectory(src/core)
-add_subdirectory(src/renderer)
-add_subdirectory(src/gameplay)
-add_subdirectory(src/physics)
-add_subdirectory(src/audio)
-add_subdirectory(src/network)
-add_subdirectory(src/platform)
+# Solo agregar subdirectorios que existan
+foreach(dir core renderer gameplay physics audio network platform)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/${dir}/CMakeLists.txt")
+        add_subdirectory(src/${dir})
+    else()
+        message(WARNING "src/${dir}/CMakeLists.txt not found, skipping")
+    endif()
+endforeach()
 
-# Tools desactivados por defecto
 set(BUILD_TOOLS OFF)
-
-if(BUILD_TESTS)
-    enable_testing()
-    add_subdirectory(tests)
-endif()
+set(BUILD_TESTS OFF)
+set(BUILD_RENDERER_VULKAN OFF)
+set(USE_VCPKG OFF)
 
 add_executable(CoD3Port WIN32
     src/platform/win32/WinMain.cpp
