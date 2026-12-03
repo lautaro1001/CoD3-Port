@@ -37,7 +37,7 @@ option(ENABLE_PIX "Enable PIX/GPU profiling markers" ON)
 option(ENABLE_TELEMETRY "Enable runtime telemetry/crash reporting" OFF)
 option(USE_VCPKG "Use vcpkg for dependencies" ON)
 
-# DirectX12 y DXC: búsqueda robusta
+# DirectX12 y DXC: búsqueda exhaustiva con diagnóstico completo
 if(BUILD_RENDERER_DX12)
     # 1. Intentar find_package nativo
     find_package(DirectX12 QUIET)
@@ -46,7 +46,40 @@ if(BUILD_RENDERER_DX12)
     if(NOT DirectX12_FOUND)
         message(STATUS "DirectX12 not found via find_package, searching Windows SDK...")
         
-        # Rutas comunes de Windows SDK
+        # Ver qué hay en el sistema
+        execute_process(
+            COMMAND cmd /c "dir \"C:/Program Files (x86)/Windows Kits/10/Include\" /b"
+            OUTPUT_VARIABLE SDK_INCLUDE_DIRS_1
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET
+        )
+        message(STATUS "SDK dirs in Program Files (x86): ${SDK_INCLUDE_DIRS_1}")
+        
+        execute_process(
+            COMMAND cmd /c "dir \"C:/Program Files/Windows Kits/10/Include\" /b"
+            OUTPUT_VARIABLE SDK_INCLUDE_DIRS_2
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET
+        )
+        message(STATUS "SDK dirs in Program Files: ${SDK_INCLUDE_DIRS_2}")
+        
+        execute_process(
+            COMMAND cmd /c "dir \"C:/Program Files (x86)/Windows Kits/10/Lib\" /b"
+            OUTPUT_VARIABLE SDK_LIB_DIRS_1
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET
+        )
+        message(STATUS "SDK lib dirs in Program Files (x86): ${SDK_LIB_DIRS_1}")
+        
+        execute_process(
+            COMMAND cmd /c "dir \"C:/Program Files/Windows Kits/10/Lib\" /b"
+            OUTPUT_VARIABLE SDK_LIB_DIRS_2
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET
+        )
+        message(STATUS "SDK lib dirs in Program Files: ${SDK_LIB_DIRS_2}")
+        
+        # Buscar en ubicaciones estándar
         set(WINDOWS_SDK_SEARCH_PATHS
             "C:/Program Files (x86)/Windows Kits/10"
             "C:/Program Files/Windows Kits/10"
@@ -54,20 +87,24 @@ if(BUILD_RENDERER_DX12)
         
         foreach(sdk_root ${WINDOWS_SDK_SEARCH_PATHS})
             if(EXISTS "${sdk_root}")
+                message(STATUS "Checking SDK root: ${sdk_root}")
                 file(GLOB sdk_versions "${sdk_root}/Include/10.0.*")
                 if(sdk_versions)
                     list(SORT sdk_versions)
                     list(REVERSE sdk_versions)
                     foreach(include_dir ${sdk_versions})
+                        message(STATUS "Checking include dir: ${include_dir}")
                         if(EXISTS "${include_dir}/um/d3d12.h" AND EXISTS "${include_dir}/um/dxgi.h")
                             get_filename_component(sdk_version "${include_dir}" NAME)
                             set(lib_dir "${sdk_root}/Lib/${sdk_version}/um/x64")
+                            message(STATUS "Checking lib dir: ${lib_dir}")
                             if(EXISTS "${lib_dir}/d3d12.lib")
                                 set(DirectX12_INCLUDE_DIRS "${include_dir}")
                                 set(DirectX12_LIBRARY_DIRS "${lib_dir}")
                                 set(DirectX12_LIBRARIES "d3d12;dxgi;dxguid")
                                 set(DirectX12_FOUND TRUE)
-                                message(STATUS "DirectX12 found at: ${include_dir}")
+                                message(STATUS "DirectX12 FOUND at: ${include_dir}")
+                                message(STATUS "  Libs at: ${lib_dir}")
                                 break()
                             endif()
                         endif()
@@ -77,7 +114,7 @@ if(BUILD_RENDERER_DX12)
         endforeach()
         
         if(NOT DirectX12_FOUND)
-            # Fallback: buscar en toda la unidad C: con PowerShell
+            # Último intento: PowerShell para buscar en todo C:
             execute_process(
                 COMMAND powershell -Command "Get-ChildItem -Path 'C:/Program Files*', 'C:/Program Files (x86)*' -Recurse -Filter 'd3d12.h' -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty DirectoryName"
                 OUTPUT_VARIABLE DX12_H_PATH
@@ -162,8 +199,8 @@ else()
     find_package(glfw3 REQUIRED)
     find_package(imgui REQUIRED)
     find_package(stb REQUIRED)
-    find_package(ktx REQUIRED)
-    find_package(tracy REQUIRED)
+    find_package(ktx CONFIG REQUIRED)
+    find_package(tracy CONFIG REQUIRED)
     find_package(cgltf CONFIG REQUIRED)
     find_package(enet CONFIG REQUIRED)
     find_package(Catch2 REQUIRED)
