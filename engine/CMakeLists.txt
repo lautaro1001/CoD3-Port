@@ -37,132 +37,37 @@ option(ENABLE_PIX "Enable PIX/GPU profiling markers" ON)
 option(ENABLE_TELEMETRY "Enable runtime telemetry/crash reporting" OFF)
 option(USE_VCPKG "Use vcpkg for dependencies" ON)
 
-# DirectX12 y DXC: búsqueda exhaustiva con diagnóstico completo
+# DirectX12 y DXC: rutas hardcodeadas para GitHub Actions windows-2022
 if(BUILD_RENDERER_DX12)
-    # 1. Intentar find_package nativo
-    find_package(DirectX12 QUIET)
-    find_package(DXC QUIET)
+    # GitHub Actions windows-2022 tiene Windows SDK 10.0.19041.0 en estas rutas fijas:
+    set(WINDOWS_SDK_ROOT "C:/Program Files (x86)/Windows Kits/10")
+    set(WINDOWS_SDK_VERSION "10.0.19041.0")
     
-    if(NOT DirectX12_FOUND)
-        message(STATUS "DirectX12 not found via find_package, searching Windows SDK...")
-        
-        # Ver qué hay en el sistema
-        execute_process(
-            COMMAND cmd /c "dir \"C:/Program Files (x86)/Windows Kits/10/Include\" /b"
-            OUTPUT_VARIABLE SDK_INCLUDE_DIRS_1
-            OUTPUT_STRIP_TRAILING_WHITESPACE
-            ERROR_QUIET
-        )
-        message(STATUS "SDK dirs in Program Files (x86): ${SDK_INCLUDE_DIRS_1}")
-        
-        execute_process(
-            COMMAND cmd /c "dir \"C:/Program Files/Windows Kits/10/Include\" /b"
-            OUTPUT_VARIABLE SDK_INCLUDE_DIRS_2
-            OUTPUT_STRIP_TRAILING_WHITESPACE
-            ERROR_QUIET
-        )
-        message(STATUS "SDK dirs in Program Files: ${SDK_INCLUDE_DIRS_2}")
-        
-        execute_process(
-            COMMAND cmd /c "dir \"C:/Program Files (x86)/Windows Kits/10/Lib\" /b"
-            OUTPUT_VARIABLE SDK_LIB_DIRS_1
-            OUTPUT_STRIP_TRAILING_WHITESPACE
-            ERROR_QUIET
-        )
-        message(STATUS "SDK lib dirs in Program Files (x86): ${SDK_LIB_DIRS_1}")
-        
-        execute_process(
-            COMMAND cmd /c "dir \"C:/Program Files/Windows Kits/10/Lib\" /b"
-            OUTPUT_VARIABLE SDK_LIB_DIRS_2
-            OUTPUT_STRIP_TRAILING_WHITESPACE
-            ERROR_QUIET
-        )
-        message(STATUS "SDK lib dirs in Program Files: ${SDK_LIB_DIRS_2}")
-        
-        # Buscar en ubicaciones estándar
-        set(WINDOWS_SDK_SEARCH_PATHS
-            "C:/Program Files (x86)/Windows Kits/10"
-            "C:/Program Files/Windows Kits/10"
-        )
-        
-        foreach(sdk_root ${WINDOWS_SDK_SEARCH_PATHS})
-            if(EXISTS "${sdk_root}")
-                message(STATUS "Checking SDK root: ${sdk_root}")
-                file(GLOB sdk_versions "${sdk_root}/Include/10.0.*")
-                if(sdk_versions)
-                    list(SORT sdk_versions)
-                    list(REVERSE sdk_versions)
-                    foreach(include_dir ${sdk_versions})
-                        message(STATUS "Checking include dir: ${include_dir}")
-                        if(EXISTS "${include_dir}/um/d3d12.h" AND EXISTS "${include_dir}/um/dxgi.h")
-                            get_filename_component(sdk_version "${include_dir}" NAME)
-                            set(lib_dir "${sdk_root}/Lib/${sdk_version}/um/x64")
-                            message(STATUS "Checking lib dir: ${lib_dir}")
-                            if(EXISTS "${lib_dir}/d3d12.lib")
-                                set(DirectX12_INCLUDE_DIRS "${include_dir}")
-                                set(DirectX12_LIBRARY_DIRS "${lib_dir}")
-                                set(DirectX12_LIBRARIES "d3d12;dxgi;dxguid")
-                                set(DirectX12_FOUND TRUE)
-                                message(STATUS "DirectX12 FOUND at: ${include_dir}")
-                                message(STATUS "  Libs at: ${lib_dir}")
-                                break()
-                            endif()
-                        endif()
-                    endforeach()
-                endif()
-            endif()
-        endforeach()
-        
-        if(NOT DirectX12_FOUND)
-            # Último intento: PowerShell para buscar en todo C:
-            execute_process(
-                COMMAND powershell -Command "Get-ChildItem -Path 'C:/Program Files*', 'C:/Program Files (x86)*' -Recurse -Filter 'd3d12.h' -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty DirectoryName"
-                OUTPUT_VARIABLE DX12_H_PATH
-                OUTPUT_STRIP_TRAILING_WHITESPACE
-                ERROR_QUIET
-            )
-            if(DX12_H_PATH AND EXISTS "${DX12_H_PATH}")
-                get_filename_component(include_dir "${DX12_H_PATH}" DIRECTORY)
-                get_filename_component(sdk_version "${include_dir}" NAME)
-                get_filename_component(sdk_root "${include_dir}" DIRECTORY)
-                get_filename_component(sdk_root "${sdk_root}" DIRECTORY)
-                get_filename_component(sdk_root "${sdk_root}" DIRECTORY)
-                set(lib_dir "${sdk_root}/Lib/${sdk_version}/um/x64")
-                if(EXISTS "${lib_dir}/d3d12.lib")
-                    set(DirectX12_INCLUDE_DIRS "${include_dir}")
-                    set(DirectX12_LIBRARY_DIRS "${lib_dir}")
-                    set(DirectX12_LIBRARIES "d3d12;dxgi;dxguid")
-                    set(DirectX12_FOUND TRUE)
-                    message(STATUS "DirectX12 FOUND via PowerShell search at: ${include_dir}")
-                endif()
-            endif()
-            
-            if(NOT DirectX12_FOUND)
-                message(FATAL_ERROR "DirectX12 not found in any standard Windows SDK location")
-            endif()
-        endif()
+    set(DirectX12_INCLUDE_DIRS "${WINDOWS_SDK_ROOT}/Include/${WINDOWS_SDK_VERSION}/um")
+    set(DirectX12_LIBRARY_DIRS "${WINDOWS_SDK_ROOT}/Lib/${WINDOWS_SDK_VERSION}/um/x64")
+    
+    if(EXISTS "${DirectX12_INCLUDE_DIRS}/d3d12.h" AND EXISTS "${DirectX12_LIBRARY_DIRS}/d3d12.lib")
+        set(DirectX12_INCLUDE_DIRS "${DirectX12_INCLUDE_DIRS}")
+        set(DirectX12_LIBRARY_DIRS "${DirectX12_LIBRARY_DIRS}")
+        set(DirectX12_LIBRARIES "d3d12;dxgi;dxguid")
+        set(DirectX12_FOUND TRUE)
+        message(STATUS "DirectX12 found at hardcoded path: ${DirectX12_INCLUDE_DIRS}")
+    else()
+        message(FATAL_ERROR "DirectX12 not found at expected GitHub Actions path. Windows SDK may not be installed.")
     endif()
     
-    if(NOT DXC_FOUND)
-        if(DirectX12_FOUND)
-            find_path(DXC_INCLUDE_DIR dxcapi.h PATHS "${DirectX12_INCLUDE_DIRS}/../.." PATH_SUFFIXES include)
-            find_library(DXC_LIBRARY dxcompiler PATHS "${DirectX12_LIBRARY_DIRS}/../../Lib" PATH_SUFFIXES x64)
-            if(DXC_INCLUDE_DIR AND DXC_LIBRARY)
-                set(DXC_FOUND TRUE)
-                set(DXC_INCLUDE_DIRS ${DXC_INCLUDE_DIR})
-                set(DXC_LIBRARIES ${DXC_LIBRARY})
-            else()
-                find_path(DXC_INCLUDE_DIR dxcapi.h PATHS "C:/Program Files (x86)/Windows Kits/10" PATH_SUFFIXES include)
-                find_library(DXC_LIBRARY dxcompiler PATHS "C:/Program Files (x86)/Windows Kits/10" PATH_SUFFIXES Lib)
-                if(DXC_INCLUDE_DIR AND DXC_LIBRARY)
-                    set(DXC_FOUND TRUE)
-                    set(DXC_INCLUDE_DIRS ${DXC_INCLUDE_DIR})
-                    set(DXC_LIBRARIES ${DXC_LIBRARY})
-                else()
-                    message(WARNING "DXC not found, shader compilation may not work")
-                endif()
-            endif()
-        endif()
+    # DXC (DirectX Shader Compiler)
+    set(DXC_INCLUDE_DIRS "${WINDOWS_SDK_ROOT}/Include/${WINDOWS_SDK_VERSION}/um")
+    set(DXC_LIBRARY_DIRS "${WINDOWS_SDK_ROOT}/Lib/${WINDOWS_SDK_VERSION}/um/x64")
+    
+    if(EXISTS "${DXC_INCLUDE_DIRS}/dxcapi.h" AND EXISTS "${DXC_LIBRARY_DIRS}/dxcompiler.lib")
+        set(DXC_INCLUDE_DIRS "${DXC_INCLUDE_DIRS}")
+        set(DXC_LIBRARY_DIRS "${DXC_LIBRARY_DIRS}")
+        set(DXC_LIBRARIES "dxcompiler")
+        set(DXC_FOUND TRUE)
+        message(STATUS "DXC found at hardcoded path")
+    else()
+        message(WARNING "DXC not found, shader compilation may not work")
     endif()
 endif()
 
