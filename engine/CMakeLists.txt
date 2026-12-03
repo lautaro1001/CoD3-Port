@@ -132,14 +132,22 @@ set(BUILD_TESTS OFF)
 set(BUILD_RENDERER_VULKAN OFF)
 set(USE_VCPKG OFF)
 
-add_executable(CoD3Port WIN32
-    src/platform/win32/WinMain.cpp
-)
-
-if(WIN32)
-    target_sources(CoD3Port PRIVATE
-        src/platform/win32/CoD3Port.rc
+# WinMain.cpp debe existir
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/win32/WinMain.cpp")
+    add_executable(CoD3Port WIN32
+        src/platform/win32/WinMain.cpp
     )
+    
+    # Resource file opcional
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/win32/CoD3Port.rc")
+        target_sources(CoD3Port PRIVATE
+            src/platform/win32/CoD3Port.rc
+        )
+    else()
+        message(WARNING "CoD3Port.rc not found, building without resources")
+    endif()
+else()
+    message(FATAL_ERROR "WinMain.cpp not found at src/platform/win32/WinMain.cpp")
 endif()
 
 install(TARGETS CoD3Port
