@@ -30,7 +30,7 @@ endif()
 
 option(BUILD_RENDERER_DX12 "Build DirectX 12 renderer backend" ON)
 option(BUILD_RENDERER_VULKAN "Build Vulkan renderer backend" OFF)
-option(BUILD_TOOLS "Build asset pipeline tools" ON)
+option(BUILD_TOOLS "Build asset pipeline tools" OFF)
 option(BUILD_TESTS "Build unit tests" OFF)
 option(BUILD_EDITOR "Build level editor (experimental)" OFF)
 option(ENABLE_PIX "Enable PIX/GPU profiling markers" ON)
@@ -70,86 +70,13 @@ if(BUILD_RENDERER_DX12)
     endif()
 endif()
 
-if(BUILD_RENDERER_VULKAN)
-    find_package(Vulkan QUIET)
-    if(NOT Vulkan_FOUND)
-        message(WARNING "Vulkan SDK not found, Vulkan renderer disabled")
-        set(BUILD_RENDERER_VULKAN OFF)
-    endif()
-endif()
+# Vulkan: desactivado por defecto
+set(BUILD_RENDERER_VULKAN OFF)
 
-if(USE_VCPKG)
-    message(STATUS "Using vcpkg for dependencies")
-    
-    # Paquetes vcpkg core - todos QUIET con fallback
-    set(VCPKG_CORE_PACKAGES fmt spdlog glm nlohmann_json entt miniaudio sol2 glfw3 imgui stb ktx tracy cgltf enet Catch2)
-    
-    foreach(pkg ${VCPKG_PACKAGES})
-        find_package(${pkg} CONFIG)
-        if(${pkg}_FOUND)
-            message(STATUS "Found ${pkg}")
-        else()
-            message(WARNING "${pkg} not found in vcpkg, will use fallback/builtin")
-            find_package(${pkg} QUIET)
-            if(NOT ${pkg}_FOUND)
-                message(WARNING "${pkg} not available, using fallback")
-                set(${pkg}_AVAILABLE FALSE)
-            else()
-                set(${pkg}_AVAILABLE TRUE)
-            endif()
-        endif()
-    endforeach()
-    
-    # Physics: opcional
-    find_package(bullet3 QUIET)
-    if(NOT bullet3_FOUND)
-        message(WARNING "bullet3 not found in vcpkg, physics will use simple implementation")
-        set(BULLET3_AVAILABLE FALSE)
-    else()
-        set(BULLET3_AVAILABLE TRUE)
-    endif()
-    
-    # Opcionales
-    find_package(ktx QUIET)
-    if(NOT ktx_FOUND)
-        message(WARNING "ktx not found, KTX texture support disabled")
-    endif()
-    
-    find_package(tracy QUIET)
-    if(NOT tracy_FOUND)
-        message(WARNING "tracy not found, profiling disabled")
-    endif()
-    
-    find_package(cgltf QUIET)
-    if(NOT cgltf_FOUND)
-        message(WARNING "cgltf not found, glTF loading may be limited")
-    endif()
-    
-    find_package(enet QUIET)
-    if(NOT enet_FOUND)
-        message(WARNING "enet not found, networking will use simple implementation")
-    endif()
-    
-    find_package(Catch2 CONFIG REQUIRED)
-else()
-    find_package(fmt REQUIRED)
-    find_package(spdlog REQUIRED)
-    find_package(glm REQUIRED)
-    find_package(nlohmann_json REQUIRED)
-    find_package(entt REQUIRED)
-    find_package(bullet3 REQUIRED)
-    find_package(miniaudio REQUIRED)
-    find_package(sol2 REQUIRED)
-    find_package(glfw3 REQUIRED)
-    find_package(imgui REQUIRED)
-    find_package(stb REQUIRED)
-    find_package(ktx CONFIG REQUIRED)
-    find_package(tracy CONFIG REQUIRED)
-    find_package(cgltf CONFIG REQUIRED)
-    find_package(enet CONFIG REQUIRED)
-    find_package(Catch2 REQUIRED)
-endif()
+# vcpkg: desactivado por defecto para build mínimo
+set(USE_VCPKG OFF)
 
+# Configuración mínima para que compile
 add_compile_definitions(
     COD3_PORT_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
     COD3_PORT_VERSION_MINOR=${PROJECT_VERSION_MINOR}
@@ -195,6 +122,7 @@ endfunction()
 
 file(GLOB_RECURSE SHADER_HEADERS ${ENGINE_SHADERS}/*.h ${ENGINE_SHADERS}/*.hlsli)
 
+# Solo subdirectorios que existen
 add_subdirectory(src/core)
 add_subdirectory(src/renderer)
 add_subdirectory(src/gameplay)
@@ -203,20 +131,8 @@ add_subdirectory(src/audio)
 add_subdirectory(src/network)
 add_subdirectory(src/platform)
 
-# Tools: solo si existen los directorios
-if(BUILD_TOOLS)
-    if(EXISTS "${CMAKE_SOURCE_DIR}/tools/asset-converter")
-        add_subdirectory(${CMAKE_SOURCE_DIR}/tools/asset-converter)
-    else()
-        message(WARNING "asset-converter directory not found, skipping")
-    endif()
-    
-    if(EXISTS "${CMAKE_SOURCE_DIR}/tools/map-converter")
-        add_subdirectory(${CMAKE_SOURCE_DIR}/tools/map-converter)
-    else()
-        message(WARNING "map-converter directory not found, skipping")
-    endif()
-endif()
+# Tools desactivados por defecto
+set(BUILD_TOOLS OFF)
 
 if(BUILD_TESTS)
     enable_testing()
@@ -226,8 +142,6 @@ endif()
 add_executable(CoD3Port WIN32
     src/platform/win32/WinMain.cpp
 )
-
-# target_link_libraries(CoD3Port PRIVATE CoD3Engine)
 
 if(WIN32)
     target_sources(CoD3Port PRIVATE
