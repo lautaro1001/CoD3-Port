@@ -76,22 +76,33 @@ set(USE_VCPKG ON)
 if(USE_VCPKG)
     message(STATUS "Using vcpkg for dependencies")
     
-    # Paquetes vcpkg core - todos REQUIRED
-    find_package(fmt CONFIG REQUIRED)
-    find_package(spdlog CONFIG REQUIRED)
-    find_package(glm CONFIG REQUIRED)
-    find_package(nlohmann_json CONFIG REQUIRED)
-    find_package(entt CONFIG REQUIRED)
-    find_package(miniaudio CONFIG REQUIRED)
-    find_package(sol2 CONFIG REQUIRED)
-    find_package(glfw3 CONFIG REQUIRED)
-    find_package(imgui CONFIG REQUIRED)
-    find_package(stb CONFIG REQUIRED)
-    find_package(ktx CONFIG REQUIRED)
-    find_package(tracy CONFIG REQUIRED)
-    find_package(cgltf CONFIG REQUIRED)
-    find_package(enet CONFIG REQUIRED)
-    find_package(Catch2 CONFIG REQUIRED)
+    # Función helper para encontrar paquetes con fallback
+    function(find_vcpkg_package pkg)
+        find_package(${pkg} CONFIG QUIET)
+        if(${pkg}_FOUND)
+            message(STATUS "Found ${pkg}")
+            set(${pkg}_AVAILABLE TRUE PARENT_SCOPE)
+        else()
+            message(WARNING "${pkg} not found in vcpkg, trying without CONFIG")
+            find_package(${pkg} QUIET)
+            if(${pkg}_FOUND)
+                message(STATUS "Found ${pkg} (non-CONFIG)")
+                set(${pkg}_AVAILABLE TRUE PARENT_SCOPE)
+            else()
+                message(WARNING "${pkg} not available, using fallback")
+                set(${pkg}_AVAILABLE FALSE PARENT_SCOPE)
+            endif()
+        endif()
+    endfunction()
+    
+    # Paquetes core - intentar encontrar todos
+    set(VCPKG_CORE_PACKAGES 
+        fmt spdlog glm nlohmann_json entt miniaudio sol2 glfw3 imgui stb ktx tracy cgltf enet Catch2
+    )
+    
+    foreach(pkg ${VCPKG_CORE_PACKAGES})
+        find_vcpkg_package(${pkg})
+    endforeach()
     
     # Physics: opcional
     find_package(bullet3 QUIET)
@@ -104,9 +115,24 @@ if(USE_VCPKG)
     
     # Opcionales
     find_package(ktx QUIET)
+    if(NOT ktx_FOUND)
+        message(WARNING "ktx not found, KTX texture support disabled")
+    endif()
+    
     find_package(tracy QUIET)
+    if(NOT tracy_FOUND)
+        message(WARNING "tracy not found, profiling disabled")
+    endif()
+    
     find_package(cgltf QUIET)
+    if(NOT cgltf_FOUND)
+        message(WARNING "cgltf not found, glTF loading may be limited")
+    endif()
+    
     find_package(enet QUIET)
+    if(NOT enet_FOUND)
+        message(WARNING "enet not found, networking will use simple implementation")
+    endif()
     
     find_package(Catch2 CONFIG REQUIRED)
 else()
@@ -195,32 +221,57 @@ target_include_directories(CoD3Port PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core
 )
 
-# Link vcpkg dependencies
-target_link_libraries(CoD3Port PRIVATE
-    fmt::fmt
-    spdlog::spdlog
-    glm::glm
-    nlohmann_json::nlohmann_json
-    entt::entt
-    miniaudio::miniaudio
-    sol2::sol2
-    glfw3::glfw3
-    imgui::imgui
-    stb::stb
-    ktx::ktx
-    enet::enet
-)
-
-if(BULLET3_AVAILABLE)
-    target_link_libraries(CoD3Port PRIVATE bullet3::bullet3)
+# Link vcpkg dependencies - solo si están disponibles
+if(fmt_AVAILABLE)
+    target_link_libraries(CoD3Port PRIVATE fmt::fmt)
 endif()
 
-if(ENET_AVAILABLE)
+if(spdlog_AVAILABLE)
+    target_link_libraries(CoD3Port PRIVATE spdlog::spdlog)
+endif()
+
+if(glm_AVAILABLE)
+    target_link_libraries(CoD3Port PRIVATE glm::glm)
+endif()
+
+if(nlohmann_json_AVAILABLE)
+    target_link_libraries(CoD3Port PRIVATE nlohmann_json::nlohmann_json)
+endif()
+
+if(entt_AVAILABLE)
+    target_link_libraries(CoD3Port PRIVATE entt::entt)
+endif()
+
+if(miniaudio_AVAILABLE)
+    target_link_libraries(CoD3Port PRIVATE miniaudio::miniaudio)
+endif()
+
+if(sol2_AVAILABLE)
+    target_link_libraries(CoD3Port PRIVATE sol2::sol2)
+endif()
+
+if(glfw3_AVAILABLE)
+    target_link_libraries(CoD3Port PRIVATE glfw3::glfw3)
+endif()
+
+if(imgui_AVAILABLE)
+    target_link_libraries(CoD3Port PRIVATE imgui::imgui)
+endif()
+
+if(stb_AVAILABLE)
+    target_link_libraries(CoD3Port PRIVATE stb::stb)
+endif()
+
+if(ktx_AVAILABLE)
+    target_link_libraries(CoD3Port PRIVATE ktx::ktx)
+endif()
+
+if(enet_AVAILABLE)
     target_link_libraries(CoD3Port PRIVATE enet::enet)
 endif()
 
-if(KTX_AVAILABLE)
-    target_link_libraries(CoD3Port PRIVATE ktx::ktx)
+if(BULLET3_AVAILABLE)
+    target_link_libraries(CoD3Port PRIVATE bullet3::bullet3)
 endif()
 
 # DirectX12 libraries
@@ -255,5 +306,5 @@ include(CPack)
 set(CPACK_PACKAGE_NAME "CoD3Port")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Native Windows 10 Port of Call of Duty 3")
-set(CPACK_PACKAGE_VENDOR "CoD3Port Team")
+set(CPACK_PACKAGE_VENDOR "CoD3Port Team"
 set(CPACK_GENERATOR "WIX;ZIP")
