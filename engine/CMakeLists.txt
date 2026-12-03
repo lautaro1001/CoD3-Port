@@ -39,7 +39,6 @@ option(USE_VCPKG "Use vcpkg for dependencies" ON)
 
 # DirectX12 y DXC: rutas hardcodeadas para GitHub Actions windows-2022
 if(BUILD_RENDERER_DX12)
-    # GitHub Actions windows-2022 tiene Windows SDK 10.0.19041.0 en estas rutas fijas:
     set(WINDOWS_SDK_ROOT "C:/Program Files (x86)/Windows Kits/10")
     set(WINDOWS_SDK_VERSION "10.0.19041.0")
     
@@ -76,22 +75,25 @@ if(BUILD_RENDERER_VULKAN)
 endif()
 
 if(USE_VCPKG)
-    find_package(fmt CONFIG REQUIRED)
-    find_package(spdlog CONFIG REQUIRED)
-    find_package(glm CONFIG REQUIRED)
-    find_package(nlohmann_json CONFIG REQUIRED)
-    find_package(entt CONFIG REQUIRED)
-    find_package(bullet3 CONFIG REQUIRED)
-    find_package(miniaudio CONFIG REQUIRED)
-    find_package(sol2 CONFIG REQUIRED)
-    find_package(glfw3 CONFIG REQUIRED)
-    find_package(imgui CONFIG REQUIRED)
-    find_package(stb CONFIG REQUIRED)
-    find_package(ktx CONFIG REQUIRED)
-    find_package(tracy CONFIG REQUIRED)
-    find_package(cgltf CONFIG REQUIRED)
-    find_package(enet CONFIG REQUIRED)
-    find_package(Catch2 CONFIG REQUIRED)
+    message(STATUS "Using vcpkg for dependencies")
+    
+    # Paquetes vcpkg - con diagnóstico
+    set(VCPKG_PACKAGES 
+        fmt spdlog glm nlohmann_json entt bullet3 miniaudio sol2 glfw3 imgui stb ktx tracy cgltf enet Catch2
+    )
+    
+    foreach(pkg ${VCPKG_PACKAGES})
+        find_package(${pkg} QUIET)
+        if(${pkg}_FOUND)
+            message(STATUS "Found ${pkg}")
+        else()
+            message(WARNING "${pkg} not found via find_package, will try CONFIG mode")
+            find_package(${pkg} CONFIG)
+            if(NOT ${pkg}_FOUND)
+                message(FATAL_ERROR "Package ${pkg} not found via find_package or CONFIG mode")
+            endif()
+        endif()
+    endforeach()
 else()
     find_package(fmt REQUIRED)
     find_package(spdlog REQUIRED)
@@ -107,7 +109,7 @@ else()
     find_package(ktx CONFIG REQUIRED)
     find_package(tracy CONFIG REQUIRED)
     find_package(cgltf CONFIG REQUIRED)
-    find_package(enet CONFIG REQUIRED)
+    find_package(enet REQUIRED)
     find_package(Catch2 REQUIRED)
 endif()
 
