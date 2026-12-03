@@ -70,14 +70,19 @@ if(BUILD_RENDERER_DX12)
     endif()
 endif()
 
+# Vulkan: opcional
 if(BUILD_RENDERER_VULKAN)
-    find_package(Vulkan REQUIRED)
+    find_package(Vulkan QUIET)
+    if(NOT Vulkan_FOUND)
+        message(WARNING "Vulkan SDK not found, Vulkan renderer disabled")
+        set(BUILD_RENDERER_VULKAN OFF)
+    endif()
 endif()
 
 if(USE_VCPKG)
     message(STATUS "Using vcpkg for dependencies")
     
-    # Paquetes vcpkg core (siempre disponibles)
+    # Paquetes vcpkg core (siempre disponibles en baseline moderno)
     find_package(fmt CONFIG REQUIRED)
     find_package(spdlog CONFIG REQUIRED)
     find_package(glm CONFIG REQUIRED)
@@ -94,7 +99,7 @@ if(USE_VCPKG)
     find_package(enet CONFIG REQUIRED)
     find_package(Catch2 CONFIG REQUIRED)
     
-    # Physics: opcional - intentar bullet3, fallback a implementación simple
+    # Physics: opcional
     find_package(bullet3 QUIET)
     if(NOT bullet3_FOUND)
         message(WARNING "bullet3 not found in vcpkg, physics will use simple implementation")
@@ -103,7 +108,7 @@ if(USE_VCPKG)
         set(BULLET3_AVAILABLE TRUE)
     endif()
     
-    # ktx, tracy, cgltf, enet - opcionales
+    # Opcionales
     find_package(ktx QUIET)
     if(NOT ktx_FOUND)
         message(WARNING "ktx not found, KTX texture support disabled")
