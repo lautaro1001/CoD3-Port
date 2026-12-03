@@ -71,7 +71,59 @@ if(BUILD_RENDERER_DX12)
 endif()
 
 set(BUILD_RENDERER_VULKAN OFF)
-set(USE_VCPKG OFF)
+set(USE_VCPKG ON)
+
+if(USE_VCPKG)
+    message(STATUS "Using vcpkg for dependencies")
+    
+    # Paquetes vcpkg core - todos REQUIRED
+    find_package(fmt CONFIG REQUIRED)
+    find_package(spdlog CONFIG REQUIRED)
+    find_package(glm CONFIG REQUIRED)
+    find_package(nlohmann_json CONFIG REQUIRED)
+    find_package(entt CONFIG REQUIRED)
+    find_package(miniaudio CONFIG REQUIRED)
+    find_package(sol2 CONFIG REQUIRED)
+    find_package(glfw3 CONFIG REQUIRED)
+    find_package(imgui CONFIG REQUIRED)
+    find_package(stb CONFIG REQUIRED)
+    find_package(ktx CONFIG REQUIRED)
+    find_package(tracy CONFIG REQUIRED)
+    find_package(cgltf CONFIG REQUIRED)
+    find_package(enet CONFIG REQUIRED)
+    find_package(Catch2 CONFIG REQUIRED)
+    
+    # Physics: opcional
+    find_package(bullet3 QUIET)
+    if(NOT bullet3_FOUND)
+        message(WARNING "bullet3 not found in vcpkg, physics will use simple implementation")
+        set(BULLET3_AVAILABLE FALSE)
+    else()
+        set(BULLET3_AVAILABLE TRUE)
+    endif()
+    
+    # Opcionales
+    find_package(ktx QUIET)
+    find_package(tracy QUIET)
+    find_package(cgltf QUIET)
+    find_package(enet QUIET)
+    
+    find_package(Catch2 CONFIG REQUIRED)
+else()
+    find_package(fmt REQUIRED)
+    find_package(spdlog REQUIRED)
+    find_package(glm REQUIRED)
+    find_package(nlohmann_json REQUIRED)
+    find_package(entt REQUIRED)
+    find_package(bullet3 REQUIRED)
+    find_package(miniaudio REQUIRED)
+    find_package(sol2 REQUIRED)
+    find_package(glfw3 REQUIRED)
+    find_package(imgui REQUIRED)
+    find_package(stb REQUIRED)
+    find_package(ktx CONFIG REQUIRED)
+    find_package(Catch2 REQUIRED)
+endif()
 
 add_compile_definitions(
     COD3_PORT_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
@@ -130,30 +182,65 @@ endforeach()
 set(BUILD_TOOLS OFF)
 set(BUILD_TESTS OFF)
 set(BUILD_RENDERER_VULKAN OFF)
-set(USE_VCPKG OFF)
+set(USE_VCPKG ON)
 
-# WinMain.cpp debe existir
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/win32/WinMain.cpp")
-    add_executable(CoD3Port WIN32
+add_executable(CoD3Port WIN32
     src/platform/win32/WinMain.cpp
 )
 
+# Include directories
 target_include_directories(CoD3Port PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core
 )
-    
-    # Resource file opcional
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/win32/CoD3Port.rc")
-        target_sources(CoD3Port PRIVATE
-            src/platform/win32/CoD3Port.rc
-        )
-    else()
-        message(WARNING "CoD3Port.rc not found, building without resources")
-    endif()
-else()
-    message(FATAL_ERROR "WinMain.cpp not found at src/platform/win32/WinMain.cpp")
+
+# Link vcpkg dependencies
+target_link_libraries(CoD3Port PRIVATE
+    fmt::fmt
+    spdlog::spdlog
+    glm::glm
+    nlohmann_json::nlohmann_json
+    entt::entt
+    miniaudio::miniaudio
+    sol2::sol2
+    glfw3::glfw3
+    imgui::imgui
+    stb::stb
+    ktx::ktx
+    enet::enet
+)
+
+if(BULLET3_AVAILABLE)
+    target_link_libraries(CoD3Port PRIVATE bullet3::bullet3)
+endif()
+
+if(ENET_AVAILABLE)
+    target_link_libraries(CoD3Port PRIVATE enet::enet)
+endif()
+
+if(KTX_AVAILABLE)
+    target_link_libraries(CoD3Port PRIVATE ktx::ktx)
+endif()
+
+# DirectX12 libraries
+if(DirectX12_FOUND)
+    target_link_libraries(CoD3Port PRIVATE ${DirectX12_LIBRARIES})
+endif()
+
+if(DXC_FOUND)
+    target_link_libraries(CoD3Port PRIVATE ${DXC_LIBRARIES})
+endif()
+
+if(BUILD_RENDERER_VULKAN AND Vulkan_FOUND)
+    target_link_libraries(CoD3Port PRIVATE Vulkan::Vulkan)
+endif()
+
+# Resource file opcional
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/win32/CoD3Port.rc")
+    target_sources(CoD3Port PRIVATE
+        src/platform/win32/CoD3Port.rc
+    )
 endif()
 
 install(TARGETS CoD3Port
@@ -170,5 +257,3 @@ set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Native Windows 10 Port of Call of Duty 3")
 set(CPACK_PACKAGE_VENDOR "CoD3Port Team")
 set(CPACK_GENERATOR "WIX;ZIP")
-
-
