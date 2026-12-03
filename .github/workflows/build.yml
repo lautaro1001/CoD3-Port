@@ -27,8 +27,8 @@ jobs:
             .\bootstrap-vcpkg.bat -disableMetrics
           }
           cd "$vcpkgRoot"
-          Write-Host "Instalando paquetes..."
-          .\vcpkg install fmt spdlog glm nlohmann-json entt bullet3 miniaudio sol2 glfw3 imgui stb ktx tracy cgltf enet catch2 --triplet=x64-windows-static-md
+          Write-Host "Instalando paquetes vcpkg..."
+          .\vcpkg install fmt spdlog glm nlohmann-json entt miniaudio sol2 glfw3 imgui stb ktx tracy cgltf enet catch2 --triplet=x64-windows-static-md
 
       - name: Verify vcpkg installation
         run: |
@@ -38,7 +38,7 @@ jobs:
           Write-Host "Toolchain exists: $(Test-Path "$vcpkgRoot/scripts/buildsystems/vcpkg.cmake")"
           Write-Host "Installed dirs:"
           ls "$vcpkgRoot/installed/" 2>$null | Select-Object Name
-          $packages = "fmt","spdlog","glm","nlohmann-json","entt","bullet3","miniaudio","sol2","glfw3","imgui","stb","ktx","tracy","cgltf","enet","catch2"
+          $packages = "fmt","spdlog","glm","nlohmann-json","entt","miniaudio","sol2","glfw3","imgui","stb","ktx","tracy","cgltf","enet","catch2"
           foreach ($pkg in $packages) {
             $path = "$vcpkgRoot/installed/x64-windows-static-md/packages/$pkg*"
             if (Test-Path $path) { Write-Host "✓ $pkg" } else { Write-Host "✗ $pkg MISSING" }
@@ -63,7 +63,7 @@ jobs:
             -DBUILD_RENDERER_DX12=ON `
             -DBUILD_TOOLS=ON `
             -DBUILD_TESTS=OFF `
-            -DCMAKE_FIND_DEBUG_MODE=ON
+            -DUSE_VCPKG=ON
 
       - name: Build
         working-directory: engine
@@ -89,7 +89,7 @@ jobs:
           retention-days: 30
 
       - name: Create Release (on tag)
-        if: "startsWith(github.ref, 'refs/tags/v')"
+        if: startsWith(github.ref, "refs/tags/v")
         uses: softprops/action-gh-release@v1
         with:
           files: |
